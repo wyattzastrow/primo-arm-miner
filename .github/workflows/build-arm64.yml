@@ -24,14 +24,15 @@ jobs:
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends \
               ca-certificates wget gnupg lsb-release software-properties-common \
-              make libcurl4-openssl-dev libjansson-dev
+              make cmake libcurl4-openssl-dev libjansson-dev
             wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg
             echo 'deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/jammy/ llvm-toolchain-jammy-16 main' \
               > /etc/apt/sources.list.d/llvm.list
             apt-get update -qq
-            apt-get install -y -qq --no-install-recommends clang-16 lld-16
+            apt-get install -y -qq --no-install-recommends clang-16 clang++-16 lld-16
             make -j\$(nproc) PRIMO_LINKER=lld-16
           "
+
 
       - name: Smoke test
         run: |
