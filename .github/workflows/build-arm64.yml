@@ -1,36 +1,55 @@
-name: Build & Release ARM64 (No Fee)
+name: Build & Release ARM64 (Ubuntu 22.04)
 
 on:
   push:
-    tags:
-      - 'v*' # Triggers when you push a tag like v1.0.0
-  workflow_dispatch: # Still lets you run manually for test builds
+    branches: [master]
+    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  linux-arm64:
     runs-on: ubuntu-24.04-arm
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Install build dependencies
+      - name: Build in Ubuntu 22.04 container (glibc 2.35)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang make libcurl4-openssl-dev libjansson-dev
+          chmod -R a+w "$PWD"
+          docker run --rm -v "$PWD:/repo" -w /repo ubuntu:22.04 bash -c "
+            set -e
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends \
+              make clang-16 lld-16 libcurl4-openssl-dev libjansson-dev
+            make -j\$(nproc) PRIMO_LINKER=lld-16
+          "
 
-      - name: Compile
-        run: make clean && make
+      - name: Smoke test
+        run: |
+          sudo apt-get update && sudo apt-get install -y libcurl4 libjansson4
+          ./primo-arm-miner --version
+          timeout 25 ./primo-arm-miner --benchmark -a scrypt -t 2 2>&1 | tee smoke.log || true
+          grep -q "Scrypt self-test passed" smoke.log
+          timeout 20 ./primo-arm-miner --benchmark -a verus -t 2 2>&1 | tee smoke2.log || true
+          grep -Eq "Hashrate: [0-9]" smoke2.log
 
-      - name: Run self-tests
-        run: make test
+      - name: Package
+        run: |
+          mkdir -p dist
+          tar -czf dist/primo-arm-miner-linux-arm64.tar.gz \
+            primo-arm-miner LICENSE NOTICE README.md CONFIG_EXAMPLES.md \
+            PROVENANCE.md LICENSES
 
-      - name: Create Release and Upload Binary
-        if: startsWith(github.ref, 'refs/tags/')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: primo-arm-miner-linux-arm64
+          path: dist/primo-arm-miner-linux-arm64.tar.gz
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          files: primo-arm-miner
+          files: dist/primo-arm-miner-linux-arm64.tar.gz
           generate_release_notes: true
