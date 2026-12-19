@@ -1,0 +1,31 @@
+name: Build ARM64 (No Fee)
+
+on:
+  push:
+    branches: [ main, no-fee ]
+  workflow_dispatch: # Lets you click "Run workflow" manually
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang make libcurl4-openssl-dev libjansson-dev
+
+      - name: Compile
+        run: make clean && make
+
+      - name: Run self-tests
+        run: make test
+
+      - name: Upload compiled binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: primo-arm-miner-arm64
+          path: primo-arm-miner
